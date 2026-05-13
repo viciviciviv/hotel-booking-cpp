@@ -1,0 +1,20 @@
+[
+    {
+        "description": "Одноместный номер",
+        "id": 101,
+        "price": 3000.0,
+        "type": "SINGLE"
+    },
+    {
+        "description": "Двухместный номер",
+        "id": 102,
+        "price": 4500.0,
+        "type": "DOUBLE"
+    },
+    {
+        "description": "Люкс",
+        "id": 201,
+        "price": 9000.0,
+        "type": "SUITE"
+    }
+]
