@@ -1,91 +1,59 @@
 #pragma once
-#include <string>
-#include <vector>
-#include <iostream>
-#include <fstream>
+
+/** Совместимость: подключает основные заголовки и функции прежнего API. */
 #include <optional>
-#include <ctime>
-#include <iomanip>
-#include <sstream>
-#include <stdexcept>
-#include <algorithm>
-#include <filesystem>
-#include "nlohmann/json.hpp"
+#include <vector>
 
-using json = nlohmann::json;
-namespace fs = std::filesystem;
+#include "Booking.h"
+#include "Date.h"
+#include "Hotel.h"
+#include "Room.h"
+#include "Storage.h"
 
-struct Date {
-    int y, m, d;
-};
-
-inline std::string dateToString(const Date& dt) {
-    std::ostringstream ss;
-    ss << std::setfill('0') << std::setw(4) << dt.y << "-"
-       << std::setw(2) << dt.m << "-" << std::setw(2) << dt.d;
-    return ss.str();
-}
-
-inline Date parseDate(const std::string& s) {
-    Date dt{};
-    std::sscanf(s.c_str(), "%d-%d-%d", &dt.y, &dt.m, &dt.d);
-    return dt;
-}
-
-inline bool validDate(const Date& dt) {
-    if (dt.m < 1 || dt.m > 12 || dt.d < 1) return false;
-    static int mdays[] = {0,31,28,31,30,31,30,31,31,30,31,30,31};
-    int days = mdays[dt.m];
-    bool leap = (dt.y%4==0 && dt.y%100!=0) || (dt.y%400==0);
-    if (dt.m==2 && leap) days = 29;
-    return dt.d <= days;
-}
-
-// Преобразование даты в количество дней (через юлианский день)
-inline long dateToDays(const Date& dt) {
-    int a = (14 - dt.m) / 12;
-    int y = dt.y + 4800 - a;
-    int m = dt.m + 12 * a - 3;
-    long jdn = dt.d + (153*m + 2)/5 + 365L*y + y/4 - y/100 + y/400 - 32045;
-    return jdn;
-}
-
-inline bool dateLess(const Date& a, const Date& b) {
-    return dateToDays(a) < dateToDays(b);
-}
-inline bool dateLE(const Date& a, const Date& b) {
-    return dateToDays(a) <= dateToDays(b);
-}
-
-// Пересечение интервалов [a1,a2) и [b1,b2)
+inline std::string dateToString(const Date& dt) { return dt.toString(); }
+inline Date parseDate(const std::string& s) { return Date::parse(s); }
+inline bool validDate(const Date& dt) { return dt.isValid(); }
+inline bool dateLess(const Date& a, const Date& b) { return a < b; }
 inline bool dateOverlap(const Date& a1, const Date& a2, const Date& b1, const Date& b2) {
-    return !(dateLE(a2, b1) || dateLE(b2, a1));
+    return Date::overlap(a1, a2, b1, b2);
 }
 
-struct Room {
-    int id;
-    std::string type;
-    double price;
-    std::string description;
-};
+inline int nextBookingId(const std::vector<Booking>& bs) {
+    int maxId = 0;
+    for (const auto& b : bs)
+        if (b.id > maxId)
+            maxId = b.id;
+    return maxId + 1;
+}
 
-struct Booking {
-    int id;
-    int roomId;
-    Date checkIn;
-    Date checkOut;
-    std::string client;
-};
+inline std::optional<Room> findRoomById(const std::vector<Room>& rooms, int id) {
+    for (const auto& r : rooms)
+        if (r.id == id)
+            return r;
+    return std::nullopt;
+}
 
-// Объявления функций из .cpp
-std::vector<Room> loadRooms();
-void saveRooms(const std::vector<Room>&);
-std::vector<Booking> loadBookings();
-void saveBookings(const std::vector<Booking>&);
+inline std::vector<int> findAvailableRoomIds(const std::vector<Room>& rooms,
+                                             const std::vector<Booking>& bookings,
+                                             const Date& in, const Date& out) {
+    std::vector<int> res;
+    for (const auto& r : rooms) {
+        bool ok = true;
+        for (const auto& b : bookings) {
+            if (b.roomId == r.id && b.overlaps(in, out)) {
+                ok = false;
+                break;
+            }
+        }
+        if (ok)
+            res.push_back(r.id);
+    }
+    return res;
+}
 
-int nextBookingId(const std::vector<Booking>&);
-std::optional<Room> findRoomById(const std::vector<Room>&, int id);
-std::vector<int> findAvailableRoomIds(const std::vector<Room>&,
-                                      const std::vector<Booking>&,
-                                      const Date&, const Date&);
-double calcCost(const Room&, const Date&, const Date&);
+inline double calcCost(const Room& r, const Date& in, const Date& out) {
+    long days = out.toDays() - in.toDays();
+    if (days < 0)
+        days = 0;
+    return days * r.price;
+}

@@ -1,0 +1,6 @@
+build/
+cmake-build-*/
+*.user
+*.autosave
+data/bookings.json
+data/invoice_*.txt
